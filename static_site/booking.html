@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="styles.css">
+    <script src="data.js" defer></script>
+    <script src="app.js" defer></script>
     <title>SeatSync — Wybór miejsc</title>
 </head>
 <body>
@@ -29,49 +31,12 @@
         <p class="subtitle">Wybierz swoje miejsca na wydarzenie "Diuna: Część Druga (IMAX)"</p>
         <ul class="legend">
             <li class="free">Wolne</li>
-            <li class="selected">Wybrane</li>
+            <li class="selected"><span class="legend-slash" aria-hidden="true">/</span><span class="legend-vip-selected" aria-hidden="true"></span>Wybrane</li>
             <li class="occupied">Zajęte</li>
             <li class="vip">VIP</li>
         </ul>
         <div class="screen">Ekran / Scena</div>
-        <div class="seats">
-            <div class="row">
-                <span class="row-label">Rząd A</span>
-                <button class="seat available" type="button">A1</button>
-                <button class="seat available" type="button">A2</button>
-                <button class="seat available" type="button">A3</button>
-                <button class="seat available" type="button">A4</button>
-                <button class="seat available" type="button">A5</button>
-                <button class="seat available" type="button">A6</button>
-            </div>
-            <div class="row">
-                <span class="row-label">Rząd B</span>
-                <button class="seat available" type="button">B1</button>
-                <button class="seat available" type="button">B2</button>
-                <button class="seat available" type="button">B3</button>
-                <button class="seat available" type="button">B4</button>
-                <button class="seat available" type="button">B5</button>
-                <button class="seat available" type="button">B6</button>
-            </div>
-            <div class="row">
-                <span class="row-label">Rząd C</span>
-                <button class="seat available" type="button">C1</button>
-                <button class="seat available" type="button">C2</button>
-                <button class="seat occupied" type="button" disabled>C3</button>
-                <button class="seat available" type="button">C4</button>
-                <button class="seat available" type="button">C5</button>
-                <button class="seat available" type="button">C6</button>
-            </div>
-            <div class="row">
-                <span class="row-label">Rząd D (VIP)</span>
-                <button class="seat vip available" type="button">D1</button>
-                <button class="seat vip available" type="button">D2</button>
-                <button class="seat vip available" type="button">D3</button>
-                <button class="seat vip occupied" type="button" disabled>D4</button>
-                <button class="seat vip available" type="button">D5</button>
-                <button class="seat vip available" type="button">D6</button>
-            </div>
-        </div>
+        <div class="seats"></div>
     </section>
 
     <aside class="summary">
@@ -90,7 +55,7 @@
             </select>
         </div>
         <p class="total">Łączna cena: <strong>84 zł</strong></p>
-        <p>Rezerwujesz jako gość — <a class="link" href="login.html">zaloguj się</a>, aby potwierdzić bilety.</p>
+        <p>Rezerwujesz jako gość - <a class="link" href="login.html">zaloguj się</a>, aby potwierdzić bilety.</p>
         <form class="form">
             <div class="field">
                 <label for="name">Imię i nazwisko:</label>

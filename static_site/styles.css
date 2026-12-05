@@ -464,6 +464,19 @@ main{
     border-color: var(--seat-selected);
 }
 
+.legend .legend-slash{
+    line-height: 1;
+}
+
+.legend .legend-vip-selected{
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 2px;
+    background-color: var(--vip-border);
+    border: 1px solid var(--vip-text);
+}
+
 .legend .occupied::before{
     background-color: var(--seat-occupied);
     border-color: #d4d4d4;
