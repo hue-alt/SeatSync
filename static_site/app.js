@@ -1,3 +1,4 @@
+const API_BASE_URL = 'http://localhost:3000/api';
 const eventElement = document.getElementById('events-list');
 
 function chooseEvents(events){
@@ -41,44 +42,53 @@ const categoryMap = {
 
 let searchInput = document.getElementById('search');
 let buttons = document.querySelectorAll('.filter-button');
-
 if(eventElement && searchInput){
+    let activeCategory = '';
+    async function loadEvents(category = '', search = ''){
+        eventElement.textContent = 'Ładowanie wydarzeń...';
+        const apiParams = new URLSearchParams();
+        if(category){
+            apiParams.set('category', category);
+        }
+        if(search){
+            apiParams.set('q', search);
+        }
+        const queryString = apiParams.toString();
+        const url = queryString ? `${API_BASE_URL}/events?${queryString}` : `${API_BASE_URL}/events`;
+
+        try {
+            const response = await fetch(url);
+            if(!response.ok){
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const events = await response.json();
+            chooseEvents(events);
+        } catch (error) {
+            console.error('Błąd podczas pobierania wydarzeń:', error);
+            eventElement.textContent = 'Nie udało się połączyć z serwerem. Sprawdź, czy backend działa.';
+        }
+    }
+
     for(let i = 0; i < buttons.length; i++){
         const button = buttons[i];
         button.addEventListener('click', () => {
             const label = button.textContent.trim();
-            if(label === 'Wszystkie'){
-                chooseEvents(eventsData);
-                return;
-            }
-            const selectedCategory = categoryMap[label];
-            const filtered = eventsData.filter(event => event.category === selectedCategory);
-            chooseEvents(filtered);
+            activeCategory = label === 'Wszystkie' ? '' : categoryMap[label];
+            loadEvents(activeCategory, searchInput.value.trim());
         });
     }
 
-    chooseEvents(eventsData);
+    loadEvents();
 
     searchInput.addEventListener('input', () => {
-        const search = searchInput.value.trim().toLowerCase();
-        if(search === ''){
-            chooseEvents(eventsData);
-            return;
-        }
-        const temparray = eventsData.filter(event => event.title.toLowerCase().includes(search) ||
-            event.category.toLowerCase().includes(search) ||
-            event.venue.toLowerCase().includes(search) ||
-            new Date(event.date).toLocaleString().toLowerCase().includes(search));
-        chooseEvents(temparray);
+        loadEvents(activeCategory, searchInput.value.trim());
     });
 }
 
 //login form handling
-const USERS_STORAGE_KEY = 'seatsync_users';
 const CURRENT_USER_STORAGE_KEY = 'seatsync_current_user';
 const DRAFT_STORAGE_KEY = 'seatsync_draft';
-const OCCUPIED_STORAGE_KEY = 'seatsync_occupied';
-const BOOKINGS_STORAGE_KEY = 'seatsync_bookings';
+const TOKEN_STORAGE_KEY = 'seatsync_token';
 
 function readJsonStorage(key, fallback){
     const raw = localStorage.getItem(key);
@@ -92,11 +102,10 @@ function writeJsonStorage(key, value){
     localStorage.setItem(key, JSON.stringify(value));
 }
 
-function getStoredUsers(){
-    return readJsonStorage(USERS_STORAGE_KEY, []);
-}
-
 function getCurrentUser(){
+    if(!localStorage.getItem(TOKEN_STORAGE_KEY)){
+        return null;
+    }
     return readJsonStorage(CURRENT_USER_STORAGE_KEY, null);
 }
 
@@ -122,6 +131,7 @@ function renderHeaderAuth(onAuthChange){
 
         logoutButton.addEventListener('click', () => {
             localStorage.removeItem(CURRENT_USER_STORAGE_KEY);
+            localStorage.removeItem(TOKEN_STORAGE_KEY);
             renderHeaderAuth(onAuthChange);
             if(onAuthChange){
                 onAuthChange();
@@ -138,33 +148,15 @@ function renderHeaderAuth(onAuthChange){
     }
 }
 
-function initDemoResetButton(){
-    const footer = document.querySelector('.footer');
-    const resetButton = document.createElement('button');
-    resetButton.type = 'button';
-    resetButton.textContent = 'Resetuj dane demo';
-    resetButton.style.padding = '6px 12px';
-    resetButton.style.backgroundColor = 'transparent';
-    resetButton.style.color = '#ffffff';
-    resetButton.style.border = '1px solid rgba(255, 255, 255, 0.6)';
-    resetButton.style.borderRadius = '2px';
-    resetButton.style.font = 'inherit';
-    resetButton.style.cursor = 'pointer';
-
-    resetButton.addEventListener('click', () => {
-        localStorage.removeItem(USERS_STORAGE_KEY);
-        localStorage.removeItem(CURRENT_USER_STORAGE_KEY);
-        localStorage.removeItem(DRAFT_STORAGE_KEY);
-        localStorage.removeItem(OCCUPIED_STORAGE_KEY);
-        localStorage.removeItem(BOOKINGS_STORAGE_KEY);
-        window.location.reload();
-    });
-
-    footer.appendChild(resetButton);
-}
-
 renderHeaderAuth();
-initDemoResetButton();
+function getSafeRedirectUrl(){
+    const params = new URLSearchParams(window.location.search);
+    const redirect = params.get('redirect');
+    if(redirect && !redirect.startsWith('//') && !redirect.includes('://')){
+        return redirect;
+    }
+    return null;
+}
 
 const loginForm = document.querySelector('.account .panel .form');
 const loginEmailInput = document.getElementById('email');
@@ -173,30 +165,34 @@ if(loginForm && loginEmailInput && loginPasswordInput){
     const loginerror = document.createElement('p');
     loginerror.className = 'login-error';
     loginForm.appendChild(loginerror);
-    loginForm.addEventListener('submit', (e) => {
+    loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         loginerror.textContent = '';
         const enteredEmail = loginEmailInput.value.trim().toLowerCase();
         const enteredPassword = loginPasswordInput.value;
-        const users = getStoredUsers();
-        const foundUser = users.find((user) => user.email.toLowerCase() === enteredEmail && user.password === enteredPassword);
-        if(foundUser){
-            const activeUser = {
-                id: foundUser.id,
-                name: foundUser.name,
-                email: foundUser.email,
-            };
-            writeJsonStorage(CURRENT_USER_STORAGE_KEY, activeUser);
+        try {
+            const response = await fetch(`${API_BASE_URL}/auth/login`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    email: enteredEmail,
+                    password: enteredPassword
+                })
+            });
 
-            const params = new URLSearchParams(window.location.search);
-            const redirect = params.get('redirect');
-            if(redirect && !redirect.startsWith('//') && !redirect.includes('://')){
-                window.location.href = redirect;
-            }else{
-                window.location.href = 'index.html';
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(data.error || 'Nieprawidłowy adres e-mail lub hasło.');
             }
-        }else{
-            loginerror.textContent = 'Nieprawidłowy adres e-mail lub hasło.';
+
+            localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+            writeJsonStorage(CURRENT_USER_STORAGE_KEY, data.user);
+
+            window.location.href = getSafeRedirectUrl() || 'index.html';
+        } catch (error) {
+            loginerror.textContent = error.message || 'Nie udało się połączyć z serwerem.';
         }
     });
 }
@@ -210,70 +206,104 @@ if(registerForm && registerNameInput && registerEmailInput && registerPasswordIn
     const registererror = document.createElement('p');
     registererror.className = 'register-error';
     registerForm.appendChild(registererror);
-    registerForm.addEventListener('submit', (e) => {
+    registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         registererror.textContent = '';
         const enteredName = registerNameInput.value.trim();
         const enteredEmail = registerEmailInput.value.trim().toLowerCase();
         const enteredPassword = registerPasswordInput.value;
         const enteredConfirm = registerConfirmInput.value;
-        if(!enteredName || !enteredEmail || !enteredPassword){
+        if (!enteredName || !enteredEmail || !enteredPassword) {
             registererror.textContent = 'Wszystkie pola są wymagane.';
             return;
         }
-        if(enteredPassword !== enteredConfirm){
+        if (enteredPassword.length < 6) {
+            registererror.textContent = 'Hasło musi mieć co najmniej 6 znaków.';
+            return;
+        }
+        if (enteredPassword !== enteredConfirm) {
             registererror.textContent = 'Hasła nie są takie same.';
             return;
         }
-        const users = getStoredUsers();
-        const foundUser = users.find((user) => user.email.toLowerCase() === enteredEmail);
-        if(foundUser){
-            registererror.textContent = 'Użytkownik o tym adresie e-mail już istnieje.';
-            return;
+        try {
+            const response = await fetch(`${API_BASE_URL}/auth/register`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: enteredName,
+                    email: enteredEmail,
+                    password: enteredPassword
+                })
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(data.error || 'Nie udało się zarejestrować użytkownika.');
+            }
+
+            localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+            writeJsonStorage(CURRENT_USER_STORAGE_KEY, data.user);
+            renderHeaderAuth();
+            registerForm.reset();
+
+            const safeRedirect = getSafeRedirectUrl();
+            if (safeRedirect) {
+                window.location.href = safeRedirect;
+                return;
+            }
+            registererror.textContent = 'Konto zostało utworzone i zalogowano!';
+        } catch (error) {
+            registererror.textContent = error.message || 'Nie udało się połączyć z serwerem.';
         }
-        const newUser = {
-            id: `user-${Date.now()}`,
-            name: enteredName,
-            email: enteredEmail,
-            password: enteredPassword,
-        };
-        users.push(newUser);
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-        registerForm.reset();
-        registererror.textContent = 'Konto zostało utworzone! Możesz się teraz zalogować.';
     });
 }
 const params = new URLSearchParams(window.location.search);
 const eventId = params.get('id');
-const currentEvent = eventsData.find(event => event.id === eventId);
 const seatsContainer = document.querySelector('.seats');
-if(seatsContainer && currentEvent){
+
+async function fetchEventForBooking(targetEventId){
+    const url = targetEventId
+        ? `${API_BASE_URL}/events/${encodeURIComponent(targetEventId)}`
+        : `${API_BASE_URL}/events`;
+    const response = await fetch(url);
+    if(!response.ok){
+        throw new Error(`HTTP ${response.status}`);
+    }
+    const payload = await response.json();
+    if(Array.isArray(payload)){
+        return payload[0] || null;
+    }
+    return payload;
+}
+
+async function initBookingPage(){
+    seatsContainer.textContent = 'Ładowanie sali...';
+
+    let currentEvent;
+    try {
+        currentEvent = await fetchEventForBooking(eventId);
+    } catch (error) {
+        console.error('Błąd podczas ładowania wydarzenia:', error);
+        seatsContainer.textContent = 'Nie udało się załadować sali. Sprawdź, czy serwer działa.';
+        return;
+    }
+
+    if(!currentEvent){
+        seatsContainer.textContent = 'Nie znaleziono wybranego wydarzenia.';
+        return;
+    }
+
     const subtitleEl = document.querySelector('.booking .subtitle');
     subtitleEl.textContent = `Wybierz swoje miejsca na wydarzenie "${currentEvent.title}"`;
     const summaryEventEl = document.querySelector('.summary p');
     summaryEventEl.textContent = `Wydarzenie: ${currentEvent.title}`;
 
-    function mergeUniqueSeats(firstList, secondList){
-        const merged = firstList.slice();
-        for(let i = 0; i < secondList.length; i++){
-            if(!merged.includes(secondList[i])){
-                merged.push(secondList[i]);
-            }
-        }
-        return merged;
-    }
-
-    function getOccupiedSeatsForEvent(){
-        const storedOccupied = readJsonStorage(OCCUPIED_STORAGE_KEY, {});
-        const extraOccupied = storedOccupied[currentEvent.id] || [];
-        return mergeUniqueSeats(currentEvent.occupiedSeats, extraOccupied);
-    }
-
     function getDraftSeatsForEvent(){
         const drafts = readJsonStorage(DRAFT_STORAGE_KEY, {});
         const savedSeats = drafts[currentEvent.id] || [];
-        const occupied = getOccupiedSeatsForEvent();
-        return savedSeats.filter(seatId => !occupied.includes(seatId));
+        return savedSeats.filter(seatId => !currentEvent.occupiedSeats.includes(seatId));
     }
 
     function saveDraftSeatsForEvent(seats){
@@ -301,7 +331,7 @@ if(seatsContainer && currentEvent){
     }
 
     function renderSeatGrid(){
-        const occupiedSeats = getOccupiedSeatsForEvent();
+        const occupiedSeats = currentEvent.occupiedSeats;
         seatsContainer.innerHTML = '';
 
         for(let i = 0; i < currentEvent.rows.length; i++){
@@ -414,6 +444,24 @@ if(seatsContainer && currentEvent){
     const buyerEmailInput = document.getElementById('email');
     const termsCheckbox = document.getElementById('terms');
 
+    function redirectToLoginWithDraft(){
+        saveDraftSeatsForEvent(selectedSeats);
+        const redirectTarget = encodeURIComponent(`booking.html?id=${currentEvent.id}`);
+        bookingMessage.textContent = 'Zaloguj się, aby potwierdzić rezerwację — przekierowanie...';
+        window.location.href = `login.html?redirect=${redirectTarget}`;
+    }
+
+    async function refreshSeatMap(){
+        const updatedEvent = await fetchEventForBooking(currentEvent.id);
+        if(updatedEvent){
+            currentEvent = updatedEvent;
+        }
+        selectedSeats = selectedSeats.filter(seatId => !currentEvent.occupiedSeats.includes(seatId));
+        saveDraftSeatsForEvent(selectedSeats);
+        renderSeatGrid();
+        countTotalPrice();
+    }
+
     function syncBookingAuthUI(){
         const currentUser = getCurrentUser();
         const authStatusEl = bookingForm.previousElementSibling;
@@ -437,15 +485,14 @@ if(seatsContainer && currentEvent){
     bookingMessage.className = 'booking-message';
     bookingForm.appendChild(bookingMessage);
 
-    bookingForm.addEventListener('submit', (e) => {
+    bookingForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         bookingMessage.textContent = '';
+
         const currentUser = getCurrentUser();
-        const redirectTarget = encodeURIComponent(`booking.html?id=${currentEvent.id}`);
-        if(!currentUser){
-            saveDraftSeatsForEvent(selectedSeats);
-            bookingMessage.textContent = 'Zaloguj się, aby potwierdzić rezerwację — przekierowanie...';
-            window.location.href = `login.html?redirect=${redirectTarget}`;
+        const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+        if(!currentUser || !token){
+            redirectToLoginWithDraft();
             return;
         }
         if(selectedSeats.length === 0){
@@ -463,37 +510,63 @@ if(seatsContainer && currentEvent){
             bookingMessage.textContent = 'Zaakceptuj regulamin zakupu biletów.';
             return;
         }
-        const storedOccupied = readJsonStorage(OCCUPIED_STORAGE_KEY, {});
-        const currentExtra = storedOccupied[currentEvent.id] || [];
-        storedOccupied[currentEvent.id] = mergeUniqueSeats(currentExtra, selectedSeats);
-        writeJsonStorage(OCCUPIED_STORAGE_KEY, storedOccupied);
-        const totalAmount = countTotalPrice();
-        const bookingCode = `SS-${String(Date.now()).slice(-6)}`;
-        const bookedSeats = selectedSeats.slice();
-        const bookings = readJsonStorage(BOOKINGS_STORAGE_KEY, []);
-        bookings.push({
-            code: bookingCode,
-            eventId: currentEvent.id,
-            eventTitle: currentEvent.title,
-            seats: bookedSeats,
-            ticketType: ticketype.value,
-            totalPrice: totalAmount,
-            userId: currentUser.id,
-            userName: buyerName,
-            userEmail: buyerEmail,
-            createdAt: new Date().toISOString(),
-        });
-        writeJsonStorage(BOOKINGS_STORAGE_KEY, bookings);
-        selectedSeats = [];
-        saveDraftSeatsForEvent(selectedSeats);
-        termsCheckbox.checked = false;
-        renderSeatGrid();
-        countTotalPrice();
-        bookingMessage.textContent = `Rezerwacja potwierdzona! Kod: ${bookingCode}. Miejsca: ${bookedSeats.join(', ')}.`;
+
+        button_submit.disabled = true;
+        try {
+            const response = await fetch(`${API_BASE_URL}/bookings`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    eventId: currentEvent.id,
+                    seats: selectedSeats,
+                    ticketType: ticketype.value,
+                }),
+            });
+
+            const data = await response.json().catch(() => ({}));
+
+            if(response.status === 401){
+                localStorage.removeItem(TOKEN_STORAGE_KEY);
+                localStorage.removeItem(CURRENT_USER_STORAGE_KEY);
+                redirectToLoginWithDraft();
+                return;
+            }
+
+            if(response.status === 409){
+                const conflictList = Array.isArray(data.conflicts) && data.conflicts.length > 0
+                    ? data.conflicts.join(', ')
+                    : 'wybrane miejsca';
+                await refreshSeatMap();
+                bookingMessage.textContent = `Konflikt miejsc (${conflictList}) — zostały już zajęte przez innego użytkownika. Odświeżono mapę sali.`;
+                return;
+            }
+
+            if(!response.ok){
+                throw new Error(data.error || 'Nie udało się potwierdzić rezerwacji.');
+            }
+
+            const booking = data.booking || {};
+            const bookedSeats = Array.isArray(booking.seats) ? booking.seats : selectedSeats.slice();
+            selectedSeats = [];
+            saveDraftSeatsForEvent(selectedSeats);
+            termsCheckbox.checked = false;
+            await refreshSeatMap();
+            bookingMessage.textContent = `Rezerwacja potwierdzona! Kod: ${booking.code}. Miejsca: ${bookedSeats.join(', ')}.`;
+        } catch (error) {
+            bookingMessage.textContent = error.message || 'Nie udało się połączyć z serwerem.';
+            button_submit.disabled = selectedSeats.length === 0;
+        }
     });
 
     renderSeatGrid();
     countTotalPrice();
     syncBookingAuthUI();
     renderHeaderAuth(syncBookingAuthUI);
+}
+
+if(seatsContainer){
+    initBookingPage();
 }
