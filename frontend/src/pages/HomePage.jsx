@@ -1,5 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import EventCard from '../components/EventCard';
+import {
+    fetchEvents,
+    setCategory,
+    setSearchQuery,
+} from '../store/slices/eventsSlice';
 
 const CATEGORY_FILTERS = [
     { label: 'Wszystkie', value: 'Wszystkie' },
@@ -10,28 +16,16 @@ const CATEGORY_FILTERS = [
 ];
 
 export default function HomePage() {
-    const [events, setEvents] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const [selectedCategory, setSelectedCategory] = useState('Wszystkie');
-    const [searchQuery, setSearchQuery] = useState('');
+    const dispatch = useDispatch();
+    const events = useSelector((state) => state.events.items);
+    const status = useSelector((state) => state.events.status);
+    const error = useSelector((state) => state.events.error);
+    const selectedCategory = useSelector((state) => state.events.selectedCategory);
+    const searchQuery = useSelector((state) => state.events.searchQuery);
+
     useEffect(() => {
-        async function fetchEvents() {
-            try {
-                const response = await fetch('/api/events');
-                if (!response.ok) {
-                    throw new Error('Nie udało się pobrać listy wydarzeń.');
-                }
-                const data = await response.json();
-                setEvents(data);
-            } catch (err) {
-                setError(err.message || 'Błąd połączenia z serwerem.');
-            } finally {
-                setLoading(false);
-            }
-        }
-        fetchEvents();
-    }, []);
+        dispatch(fetchEvents());
+    }, [dispatch]);
 
     const filterButtons = [];
     for (let i = 0; i < CATEGORY_FILTERS.length; i++) {
@@ -46,7 +40,7 @@ export default function HomePage() {
                 className="filter-button"
                 type="button"
                 style={buttonStyle}
-                onClick={() => setSelectedCategory(filter.value)}
+                onClick={() => dispatch(setCategory(filter.value))}
             >
                 {filter.label}
             </button>
@@ -71,9 +65,9 @@ export default function HomePage() {
     }
 
     let eventsContent;
-    if (loading) {
+    if (status === 'loading' && events.length === 0) {
         eventsContent = <p>Ładowanie wydarzeń...</p>;
-    } else if (error) {
+    } else if (status === 'failed') {
         eventsContent = <p>{error}</p>;
     } else if (cardElements.length === 0) {
         eventsContent = <p>Brak wydarzeń spełniających kryteria.</p>;
@@ -99,7 +93,7 @@ export default function HomePage() {
                         name="search"
                         placeholder="Wpisz tytuł wydarzenia"
                         value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onChange={(e) => dispatch(setSearchQuery(e.target.value))}
                     />
                 </div>
             </section>

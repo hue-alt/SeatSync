@@ -1,57 +1,40 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import NotificationBanner from './components/NotificationBanner';
 import ProtectedRoute from './components/ProtectedRoute';
 import HomePage from './pages/HomePage';
 import EventBookingPage from './pages/EventBookingPage';
 import AuthPage from './pages/AuthPage';
 import MyBookingsPage from './pages/MyBookingsPage';
 import NotFoundPage from './pages/NotFoundPage';
+import { fetchCurrentUser } from './store/slices/authSlice';
 
 export default function App() {
-    const savedToken = localStorage.getItem('seatsync_token') || '';
-    let savedUser = null;
-    const rawUser = localStorage.getItem('seatsync_current_user');
-    if (savedToken && rawUser) {
-        savedUser = JSON.parse(rawUser);
-    }
+    const dispatch = useDispatch();
+    const token = useSelector((state) => state.auth.token);
 
-    const [token, setToken] = useState(savedToken);
-    const [user, setUser] = useState(savedUser);
-
-    function handleLogin(loggedUser, newToken) {
-        localStorage.setItem('seatsync_token', newToken);
-        localStorage.setItem('seatsync_current_user', JSON.stringify(loggedUser));
-        setToken(newToken);
-        setUser(loggedUser);
-    }
-
-    function handleLogout() {
-        localStorage.removeItem('seatsync_token');
-        localStorage.removeItem('seatsync_current_user');
-        setToken('');
-        setUser(null);
-    }
+    useEffect(() => {
+        if (token) {
+            dispatch(fetchCurrentUser());
+        }
+    }, [token, dispatch]);
 
     return (
         <BrowserRouter>
-            <Navbar user={user} onLogout={handleLogout} />
+            <Navbar />
+            <NotificationBanner />
             <Routes>
                 <Route path="/" element={<HomePage />} />
-                <Route
-                    path="/events/:id"
-                    element={<EventBookingPage user={user} token={token} />}
-                />
-                <Route
-                    path="/login"
-                    element={<AuthPage onLogin={handleLogin} />}
-                />
+                <Route path="/events/:id" element={<EventBookingPage />} />
+                <Route path="/login" element={<AuthPage />} />
                 <Route
                     path="/bookings"
                     element={
-                        <ProtectedRoute user={user}>
-                            <MyBookingsPage token={token} />
+                        <ProtectedRoute>
+                            <MyBookingsPage />
                         </ProtectedRoute>
                     }
                 />

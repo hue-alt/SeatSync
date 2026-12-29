@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { useDispatch } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { loginUser, registerUser } from '../store/slices/authSlice';
 
-export default function AuthPage(props) {
+export default function AuthPage() {
+    const dispatch = useDispatch();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -15,8 +18,7 @@ export default function AuthPage(props) {
     const [registerConfirm, setRegisterConfirm] = useState('');
     const [registerError, setRegisterError] = useState('');
 
-    function finishAuth(user, token) {
-        props.onLogin(user, token);
+    function redirectAfterAuth() {
         let redirectPath = '/';
         if (location.state && location.state.from) {
             redirectPath = location.state.from.pathname;
@@ -28,24 +30,17 @@ export default function AuthPage(props) {
         e.preventDefault();
         setLoginError('');
 
-        try {
-            const response = await fetch('/api/auth/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email: loginEmail.trim().toLowerCase(),
-                    password: loginPassword,
-                }),
-            });
+        const result = await dispatch(
+            loginUser({
+                email: loginEmail.trim().toLowerCase(),
+                password: loginPassword,
+            })
+        );
 
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.error || 'Nieprawidłowy adres e-mail lub hasło.');
-            }
-
-            finishAuth(data.user, data.token);
-        } catch (err) {
-            setLoginError(err.message || 'Nie udało się połączyć z serwerem.');
+        if (loginUser.fulfilled.match(result)) {
+            redirectAfterAuth();
+        } else {
+            setLoginError(result.payload || 'Nieprawidłowy adres e-mail lub hasło.');
         }
     }
 
@@ -62,25 +57,18 @@ export default function AuthPage(props) {
             return;
         }
 
-        try {
-            const response = await fetch('/api/auth/register', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    name: registerName.trim(),
-                    email: registerEmail.trim().toLowerCase(),
-                    password: registerPassword,
-                }),
-            });
+        const result = await dispatch(
+            registerUser({
+                name: registerName.trim(),
+                email: registerEmail.trim().toLowerCase(),
+                password: registerPassword,
+            })
+        );
 
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.error || 'Nie udało się założyć konta.');
-            }
-
-            finishAuth(data.user, data.token);
-        } catch (err) {
-            setRegisterError(err.message || 'Nie udało się połączyć z serwerem.');
+        if (registerUser.fulfilled.match(result)) {
+            redirectAfterAuth();
+        } else {
+            setRegisterError(result.payload || 'Nie udało się założyć konta.');
         }
     }
 

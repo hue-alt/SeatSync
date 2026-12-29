@@ -1,4 +1,6 @@
+import { useDispatch, useSelector } from 'react-redux';
 import { Link, NavLink } from 'react-router-dom';
+import { logout } from '../store/slices/authSlice';
 
 function NavItem(props) {
     return (
@@ -10,12 +12,16 @@ function NavItem(props) {
     );
 }
 
-export default function Navbar(props) {
+export default function Navbar() {
+    const dispatch = useDispatch();
+    const user = useSelector((state) => state.auth.user);
+    const selectedSeats = useSelector((state) => state.booking.selectedSeats);
+
     let authSection;
-    if (props.user) {
+    if (user) {
         authSection = (
             <>
-                <span className="nav-link">{props.user.name}</span>
+                <span className="nav-link">{user.name}</span>
                 <button
                     type="button"
                     className="nav-link"
@@ -24,7 +30,7 @@ export default function Navbar(props) {
                         cursor: 'pointer',
                         fontFamily: 'inherit',
                     }}
-                    onClick={props.onLogout} //logout function soon be implemented
+                    onClick={() => dispatch(logout())}
                 >
                     Wyloguj
                 </button>
@@ -50,6 +56,7 @@ export default function Navbar(props) {
                 </ul>
             </nav>
             <div className="actions">
+                <span className="badge">Koszyk ({selectedSeats.length})</span>
                 <a className="nav-link" href="#kontakt">
                     Kontakt
                 </a>

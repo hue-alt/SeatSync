@@ -1,22 +1,33 @@
 import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import SeatGrid from '../components/SeatGrid';
 import BookingSummary from '../components/BookingSummary';
+import SeatGrid from '../components/SeatGrid';
+import { logout } from '../store/slices/authSlice';
+import {
+    removeOccupiedSeats,
+    selectEventForBooking,
+    submitBooking,
+    toggleSeat,
+} from '../store/slices/bookingSlice';
 
-export default function EventBookingPage(props) {
+export default function EventBookingPage() {
     const params = useParams();
     const eventId = params.id;
+    const dispatch = useDispatch();
     const navigate = useNavigate();
     const location = useLocation();
+
+    const user = useSelector((state) => state.auth.user);
+    const selectedSeats = useSelector((state) => state.booking.selectedSeats);
 
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [selectedSeats, setSelectedSeats] = useState([]);
-    const [ticketType, setTicketType] = useState('normal');
-    const [bookingError, setBookingError] = useState('');
 
     useEffect(() => {
+        dispatch(selectEventForBooking(eventId));
+
         async function fetchEvent() {
             setLoading(true);
             setError('');
@@ -27,7 +38,7 @@ export default function EventBookingPage(props) {
                 }
                 const data = await response.json();
                 setEvent(data);
-                setSelectedSeats([]);
+                dispatch(removeOccupiedSeats(data.occupiedSeats));
             } catch (err) {
                 setError(err.message || 'Błąd połączenia z serwerem.');
             } finally {
@@ -36,69 +47,38 @@ export default function EventBookingPage(props) {
         }
 
         fetchEvent();
-    }, [eventId]);
+    }, [eventId, dispatch]);
 
     function handleToggleSeat(seatId) {
-        setBookingError('');
-        if (selectedSeats.includes(seatId)) {
-            const updated = selectedSeats.filter((id) => id !== seatId);
-            setSelectedSeats(updated);
-        } else {
-            setSelectedSeats([...selectedSeats, seatId]);
-        }
+        dispatch(toggleSeat(seatId));
     }
 
     async function handleSubmitBooking() {
-        setBookingError('');
-
-        if (!props.user || !props.token) {
+        if (!user) {
             navigate('/login', { state: { from: location } });
             return;
         }
 
-        try {
-            const response = await fetch('/api/bookings', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${props.token}`,
-                },
-                body: JSON.stringify({
-                    eventId: event.id,
-                    seats: selectedSeats,
-                    ticketType: ticketType,
-                }),
-            });
+        const result = await dispatch(submitBooking(event.id));
 
-            const data = await response.json();
-
-            if (response.status === 401) {
-                navigate('/login', { state: { from: location } });
-                return;
-            }
-
-            if (response.status === 409) {
-                const refreshResponse = await fetch(`/api/events/${eventId}`);
-                if (refreshResponse.ok) {
-                    const updatedEvent = await refreshResponse.json();
-                    setEvent(updatedEvent);
-                    const freeSeats = selectedSeats.filter(
-                        (id) => !updatedEvent.occupiedSeats.includes(id)
-                    );
-                    setSelectedSeats(freeSeats);
-                }
-                setBookingError('Wybrane miejsca zostały już zajęte. Odświeżono mapę sali.');
-                return;
-            }
-
-            if (!response.ok) {
-                throw new Error(data.error || 'Nie udało się potwierdzić rezerwacji.');
-            }
-
-            setSelectedSeats([]);
+        if (submitBooking.fulfilled.match(result)) {
             navigate('/bookings');
-        } catch (err) {
-            setBookingError(err.message || 'Błąd połączenia z serwerem.');
+            return;
+        }
+
+        if (result.payload && result.payload.status === 401) {
+            dispatch(logout());
+            navigate('/login', { state: { from: location } });
+            return;
+        }
+
+        if (result.payload && result.payload.status === 409) {
+            const refreshResponse = await fetch(`/api/events/${eventId}`);
+            if (refreshResponse.ok) {
+                const updatedEvent = await refreshResponse.json();
+                setEvent(updatedEvent);
+                dispatch(removeOccupiedSeats(updatedEvent.occupiedSeats));
+            }
         }
     }
 
@@ -133,12 +113,7 @@ export default function EventBookingPage(props) {
             />
             <BookingSummary
                 event={event}
-                selectedSeats={selectedSeats}
-                ticketType={ticketType}
-                onTicketTypeChange={setTicketType}
-                user={props.user}
                 onSubmitBooking={handleSubmitBooking}
-                error={bookingError}
             />
         </main>
     );
