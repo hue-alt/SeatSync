@@ -49,6 +49,7 @@ export default function MyBookingsPage() {
                 <p className="badge">Kod biletu: {booking.code}</p>
                 <p>Data: {new Date(booking.date).toLocaleString()}</p>
                 <p>Miejsce: {booking.venue}</p>
+                <p>Nabywca: {booking.customerName} ({booking.customerEmail})</p>
                 <p>Fotele: {booking.seats.join(', ')}</p>
                 <p>Typ biletu: {ticketLabel}</p>
                 <p className="price">Kwota: {booking.totalPrice} zł</p>

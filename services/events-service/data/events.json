@@ -7,10 +7,20 @@
     "venue": "Sala IMAX #1",
     "basePrice": 42,
     "vipSurcharge": 18,
-    "rows": ["A", "B", "C", "D"],
+    "rows": [
+      "A",
+      "B",
+      "C",
+      "D"
+    ],
     "cols": 6,
-    "vipRows": ["D"],
-    "occupiedSeats": ["C3", "D4"]
+    "vipRows": [
+      "D"
+    ],
+    "occupiedSeats": [
+      "C3",
+      "D4"
+    ]
   },
   {
     "id": "concert-linkin-park",
@@ -20,10 +30,24 @@
     "venue": "Sala koncertowa #1",
     "basePrice": 89,
     "vipSurcharge": 50,
-    "rows": ["A", "B", "C", "D", "E"],
+    "rows": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E"
+    ],
     "cols": 10,
-    "vipRows": ["E"],
-    "occupiedSeats": ["A1", "B2", "C3", "D4", "E5"]
+    "vipRows": [
+      "E"
+    ],
+    "occupiedSeats": [
+      "A1",
+      "B2",
+      "C3",
+      "D4",
+      "E5"
+    ]
   },
   {
     "id": "standup-kowalski",
@@ -33,10 +57,22 @@
     "venue": "Comedy Club #1",
     "basePrice": 59,
     "vipSurcharge": 25,
-    "rows": ["A", "B", "C", "D"],
+    "rows": [
+      "A",
+      "B",
+      "C",
+      "D"
+    ],
     "cols": 5,
-    "vipRows": ["D"],
-    "occupiedSeats": ["A1", "B2", "C3", "D4"]
+    "vipRows": [
+      "D"
+    ],
+    "occupiedSeats": [
+      "A1",
+      "B2",
+      "C3",
+      "D4"
+    ]
   },
   {
     "id": "theater-wielki",
@@ -46,10 +82,25 @@
     "venue": "Sala teatralna #1",
     "basePrice": 79,
     "vipSurcharge": 30,
-    "rows": ["A", "B", "C", "D", "E"],
+    "rows": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E"
+    ],
     "cols": 8,
-    "vipRows": ["E"],
-    "occupiedSeats": ["A1", "B2", "C3", "D4", "E5"]
+    "vipRows": [
+      "E"
+    ],
+    "occupiedSeats": [
+      "A1",
+      "B2",
+      "C3",
+      "D4",
+      "E5",
+      "D6"
+    ]
   },
   {
     "id": "cinema-interstellar",
@@ -59,10 +110,21 @@
     "venue": "Sala IMAX #2",
     "basePrice": 39,
     "vipSurcharge": 16,
-    "rows": ["A", "B", "C", "D"],
+    "rows": [
+      "A",
+      "B",
+      "C",
+      "D"
+    ],
     "cols": 6,
-    "vipRows": ["D"],
-    "occupiedSeats": ["B3", "B4", "D2"]
+    "vipRows": [
+      "D"
+    ],
+    "occupiedSeats": [
+      "B3",
+      "B4",
+      "D2"
+    ]
   },
   {
     "id": "concert-taco",
@@ -72,9 +134,22 @@
     "venue": "Klub Muzyczny #2",
     "basePrice": 95,
     "vipSurcharge": 45,
-    "rows": ["A", "B", "C", "D", "E"],
+    "rows": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E"
+    ],
     "cols": 8,
-    "vipRows": ["E"],
-    "occupiedSeats": ["A4", "C2", "D5", "E3"]
+    "vipRows": [
+      "E"
+    ],
+    "occupiedSeats": [
+      "A4",
+      "C2",
+      "D5",
+      "E3"
+    ]
   }
 ]

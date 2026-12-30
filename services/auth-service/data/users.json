@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "id": "user-1798628116138",
+    "name": "Piotr",
+    "email": "pb@xn--gwno-qqa",
+    "passwordHash": "$2b$10$7oG0mjeF27BmSc2Jn5lRdO4qgvkc2L7659znt1cJDycG/5hFNr71O"
+  }
+]

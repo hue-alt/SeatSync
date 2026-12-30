@@ -48,6 +48,10 @@ export default function AuthPage() {
         e.preventDefault();
         setRegisterError('');
 
+        if (!registerName.trim() || !registerEmail.trim()) {
+            setRegisterError('Podaj imię i nazwisko oraz adres e-mail.');
+            return;
+        }
         if (registerPassword.length < 6) {
             setRegisterError('Hasło musi mieć co najmniej 6 znaków.');
             return;

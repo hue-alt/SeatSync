@@ -87,10 +87,12 @@ const bookingSlice = createSlice({
                 state.selectedSeats = [];
                 state.ticketType = 'normal';
                 state.lockExpiresAt = null;
+                state.notification = null;
             }
         },
         toggleSeat(state, action) {
             const seatId = action.payload;
+            state.notification = null;
             if (state.selectedSeats.includes(seatId)) {
                 state.selectedSeats = state.selectedSeats.filter((id) => id !== seatId);
                 if (state.selectedSeats.length === 0) {
@@ -135,6 +137,7 @@ const bookingSlice = createSlice({
             .addCase(submitBooking.fulfilled, (state, action) => {
                 state.submitStatus = 'succeeded';
                 state.selectedSeats = [];
+                state.ticketType = 'normal';
                 state.lockExpiresAt = null;
                 state.notification = {
                     type: 'success',

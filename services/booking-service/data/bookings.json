@@ -1,1 +1,19 @@
-[]
+[
+  {
+    "id": "booking-1798628145403",
+    "code": "SS-145403",
+    "userId": "user-1798628116138",
+    "customerName": "Piotr",
+    "customerEmail": "pb@xn--gwno-qqa.com",
+    "eventId": "theater-wielki",
+    "eventTitle": "Teatr Wielki",
+    "date": "2026-12-25T18:30:00",
+    "venue": "Sala teatralna #1",
+    "seats": [
+      "D6"
+    ],
+    "ticketType": "normal",
+    "totalPrice": 79,
+    "createdAt": "2026-12-30T10:55:45.403Z"
+  }
+]

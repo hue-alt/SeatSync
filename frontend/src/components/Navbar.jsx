@@ -1,6 +1,7 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, NavLink } from 'react-router-dom';
 import { logout } from '../store/slices/authSlice';
+import { clearNotification } from '../store/slices/bookingSlice';
 
 function NavItem(props) {
     return (
@@ -30,7 +31,10 @@ export default function Navbar() {
                         cursor: 'pointer',
                         fontFamily: 'inherit',
                     }}
-                    onClick={() => dispatch(logout())}
+                    onClick={() => {
+                        dispatch(logout());
+                        dispatch(clearNotification());
+                    }}
                 >
                     Wyloguj
                 </button>

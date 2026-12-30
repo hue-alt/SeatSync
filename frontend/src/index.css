@@ -669,6 +669,14 @@ main{
     font-weight: 600;
 }
 
+.booking-message,
+.login-error,
+.register-error{
+    color: #b42318;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
 .account{
     display: grid;
     grid-template-columns: 1fr minmax(280px, 420px) 1fr;
