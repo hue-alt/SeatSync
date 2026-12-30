@@ -50,5 +50,31 @@
     "cols": 8,
     "vipRows": ["E"],
     "occupiedSeats": ["A1", "B2", "C3", "D4", "E5"]
+  },
+  {
+    "id": "cinema-interstellar",
+    "title": "Interstellar (IMAX)",
+    "category": "Kino",
+    "date": "2027-01-10T18:45:00",
+    "venue": "Sala IMAX #2",
+    "basePrice": 39,
+    "vipSurcharge": 16,
+    "rows": ["A", "B", "C", "D"],
+    "cols": 6,
+    "vipRows": ["D"],
+    "occupiedSeats": ["B3", "B4", "D2"]
+  },
+  {
+    "id": "concert-taco",
+    "title": "Taco Hemingway",
+    "category": "Koncert",
+    "date": "2027-01-18T20:30:00",
+    "venue": "Klub Muzyczny #2",
+    "basePrice": 95,
+    "vipSurcharge": 45,
+    "rows": ["A", "B", "C", "D", "E"],
+    "cols": 8,
+    "vipRows": ["E"],
+    "occupiedSeats": ["A4", "C2", "D5", "E3"]
   }
 ]
