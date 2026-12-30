@@ -20,6 +20,29 @@ function saveEvents(events) {
     fs.writeFileSync(eventsFilePath, JSON.stringify(events, null, 2));
 }
 
+function validateAndDedupeSeats(event, seats) {
+    const uniqueSeats = [];
+    for (const seat of seats) {
+        if (typeof seat !== 'string') {
+            return { ok: false, error: 'Each seat ID must be a string' };
+        }
+        const match = /^([A-Za-z]+)(\d+)$/.exec(seat.trim());
+        if (!match) {
+            return { ok: false, error: 'Invalid seat coordinates for this hall' };
+        }
+        const row = match[1];
+        const col = Number(match[2]);
+        if (!event.rows.includes(row) || col < 1 || col > event.cols) {
+            return { ok: false, error: 'Invalid seat coordinates for this hall' };
+        }
+        const normalized = `${row}${col}`;
+        if (!uniqueSeats.includes(normalized)) {
+            uniqueSeats.push(normalized);
+        }
+    }
+    return { ok: true, seats: uniqueSeats };
+}
+
 app.use(cors());
 app.use(express.json());
 
@@ -75,13 +98,12 @@ app.post('/events/:id/reserve-seats', (req, res) => {
         return res.status(404).json({ error: 'Event not found' });
     }
 
-    const uniqueSeats = [];
-    for (let i = 0; i < seats.length; i++) {
-        if (!uniqueSeats.includes(seats[i])) {
-            uniqueSeats.push(seats[i]);
-        }
+    const validation = validateAndDedupeSeats(event, seats);
+    if (!validation.ok) {
+        return res.status(400).json({ error: validation.error });
     }
 
+    const uniqueSeats = validation.seats;
     const conflicts = uniqueSeats.filter((seat) => event.occupiedSeats.includes(seat));
     if (conflicts.length > 0) {
         return res.status(409).json({
@@ -90,34 +112,10 @@ app.post('/events/:id/reserve-seats', (req, res) => {
         });
     }
 
-    for (let i = 0; i < uniqueSeats.length; i++) {
-        event.occupiedSeats.push(uniqueSeats[i]);
-    }
+    event.occupiedSeats.push(...uniqueSeats);
     saveEvents(events);
 
     res.status(200).json({ message: 'Seats reserved', event: event });
-});
-
-app.post('/events/:id/release-seats', (req, res) => {
-    const body = req.body || {};
-    const seats = body.seats;
-
-    if (!Array.isArray(seats) || seats.length === 0) {
-        return res.status(400).json({ error: 'Non-empty seats array is required' });
-    }
-
-    const events = loadEvents();
-    const event = events.find((e) => e.id === req.params.id);
-    if (!event) {
-        return res.status(404).json({ error: 'Event not found' });
-    }
-
-    event.occupiedSeats = event.occupiedSeats.filter(
-        (seat) => !seats.includes(seat)
-    );
-    saveEvents(events);
-
-    res.status(200).json({ message: 'Seats released', event: event });
 });
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;

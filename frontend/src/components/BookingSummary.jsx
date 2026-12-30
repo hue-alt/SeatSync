@@ -5,7 +5,7 @@ import { setTicketType } from '../store/slices/bookingSlice';
 import { calculateSeatPrice, calculateTotalPrice } from '../utils/pricing';
 import ReservationTimer from './ReservationTimer';
 
-export default function BookingSummary(props) {
+export default function BookingSummary({ event, onSubmitBooking }) {
     const dispatch = useDispatch();
     const location = useLocation();
     const user = useSelector((state) => state.auth.user);
@@ -14,69 +14,22 @@ export default function BookingSummary(props) {
     const lockExpiresAt = useSelector((state) => state.booking.lockExpiresAt);
     const submitStatus = useSelector((state) => state.booking.submitStatus);
 
-    let initialName = '';
-    let initialEmail = '';
-    if (user) {
-        initialName = user.name;
-        initialEmail = user.email;
-    }
-
-    const [buyerName, setBuyerName] = useState(initialName);
-    const [buyerEmail, setBuyerEmail] = useState(initialEmail);
+    const [customName, setCustomName] = useState(null);
+    const [customEmail, setCustomEmail] = useState(null);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [formError, setFormError] = useState('');
 
-    const seatItems = [];
+    const buyerName = customName !== null ? customName : user?.name || '';
+    const buyerEmail = customEmail !== null ? customEmail : user?.email || '';
 
-    if (selectedSeats.length === 0) {
-        seatItems.push(<li key="empty">Brak wybranych miejsc</li>);
-    } else {
-        for (let i = 0; i < selectedSeats.length; i++) {
-            const seatId = selectedSeats[i];
-            const row = seatId[0];
-            const col = seatId.slice(1);
-            const seatPrice = calculateSeatPrice(props.event, seatId, ticketType);
-
-            seatItems.push(
-                <li key={seatId}>
-                    Rząd {row}, miejsce {col} — {seatPrice} zł
-                </li>
-            );
-        }
-    }
-
-    const totalPrice = calculateTotalPrice(props.event, selectedSeats, ticketType);
-
-    let timerElement = null;
-    if (lockExpiresAt) {
-        timerElement = <ReservationTimer />;
-    }
-
-    let authBlock;
-    if (user) {
-        authBlock = (
-            <p>
-                Zalogowano jako {user.name} ({user.email}).
-            </p>
-        );
-    } else {
-        authBlock = (
-            <p>
-                Rezerwujesz jako gość -{' '}
-                <Link className="link" to="/login" state={{ from: location }}>
-                    zaloguj się
-                </Link>
-                , aby potwierdzić bilety.
-            </p>
-        );
-    }
+    const totalPrice = calculateTotalPrice(event, selectedSeats, ticketType);
 
     function handleSubmit(e) {
         e.preventDefault();
         setFormError('');
 
         if (!user) {
-            props.onSubmitBooking();
+            onSubmitBooking();
             return;
         }
         if (!buyerName.trim() || !buyerEmail.trim()) {
@@ -88,12 +41,10 @@ export default function BookingSummary(props) {
             return;
         }
 
-        props.onSubmitBooking();
-    }
-
-    let errorElement = null;
-    if (formError) {
-        errorElement = <p className="booking-message">{formError}</p>;
+        onSubmitBooking({
+            customerName: buyerName.trim(),
+            customerEmail: buyerEmail.trim(),
+        });
     }
 
     const isSubmitting = submitStatus === 'loading';
@@ -101,10 +52,25 @@ export default function BookingSummary(props) {
     return (
         <aside className="summary">
             <h2>Podsumowanie rezerwacji</h2>
-            <p>Wydarzenie: {props.event.title}</p>
-            {timerElement}
+            <p>Wydarzenie: {event.title}</p>
+            {lockExpiresAt && <ReservationTimer />}
             <h3>Wybrane miejsca</h3>
-            <ul className="seat-list">{seatItems}</ul>
+            <ul className="seat-list">
+                {selectedSeats.length === 0 ? (
+                    <li>Brak wybranych miejsc</li>
+                ) : (
+                    selectedSeats.map((seatId) => {
+                        const row = seatId.replace(/\d+$/, '');
+                        const col = seatId.replace(/^[A-Za-z]+/, '');
+                        const seatPrice = calculateSeatPrice(event, seatId, ticketType);
+                        return (
+                            <li key={seatId}>
+                                Rząd {row}, miejsce {col} — {seatPrice} zł
+                            </li>
+                        );
+                    })
+                )}
+            </ul>
             <div className="field">
                 <label htmlFor="ticket-type">Typ biletu:</label>
                 <select
@@ -121,7 +87,19 @@ export default function BookingSummary(props) {
             <p className="total">
                 Łączna cena: <strong>{totalPrice} zł</strong>
             </p>
-            {authBlock}
+            {user ? (
+                <p>
+                    Zalogowano jako {user.name} ({user.email}).
+                </p>
+            ) : (
+                <p>
+                    Rezerwujesz jako gość -{' '}
+                    <Link className="link" to="/login" state={{ from: location }}>
+                        zaloguj się
+                    </Link>
+                    , aby potwierdzić bilety.
+                </p>
+            )}
             <form className="form" noValidate onSubmit={handleSubmit}>
                 <div className="field">
                     <label htmlFor="name">Imię i nazwisko:</label>
@@ -131,7 +109,7 @@ export default function BookingSummary(props) {
                         id="name"
                         name="name"
                         value={buyerName}
-                        onChange={(e) => setBuyerName(e.target.value)}
+                        onChange={(e) => setCustomName(e.target.value)}
                         required
                     />
                 </div>
@@ -143,7 +121,7 @@ export default function BookingSummary(props) {
                         id="email"
                         name="email"
                         value={buyerEmail}
-                        onChange={(e) => setBuyerEmail(e.target.value)}
+                        onChange={(e) => setCustomEmail(e.target.value)}
                         required
                     />
                 </div>
@@ -165,7 +143,7 @@ export default function BookingSummary(props) {
                 >
                     Zarezerwuj miejsca
                 </button>
-                {errorElement}
+                {formError && <p className="booking-message">{formError}</p>}
             </form>
         </aside>
     );

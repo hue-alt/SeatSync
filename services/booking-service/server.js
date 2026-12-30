@@ -9,13 +9,10 @@ const app = express();
 const port = process.env.PORT || 3002;
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret';
 const EVENTS_SERVICE_URL = process.env.EVENTS_SERVICE_URL || 'http://localhost:3001';
-const LOCK_DURATION_MS = 5 * 60 * 1000;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const bookingsFilePath = path.join(__dirname, 'data', 'bookings.json');
-
-const locks = new Map();
 
 function loadBookings() {
     if (!fs.existsSync(bookingsFilePath)) {
@@ -33,64 +30,53 @@ function saveBookings(bookings) {
     fs.writeFileSync(bookingsFilePath, JSON.stringify(bookings, null, 2));
 }
 
-function dedupeSeats(seats) {
+function parseSeatSyntax(seats) {
     const unique = [];
-    for (let i = 0; i < seats.length; i++) {
-        if (!unique.includes(seats[i])) {
-            unique.push(seats[i]);
+    for (const seat of seats) {
+        if (typeof seat !== 'string') {
+            return { ok: false, error: 'Each seat ID must be a string' };
+        }
+        const match = /^([A-Za-z]+)(\d+)$/.exec(seat.trim());
+        if (!match) {
+            return { ok: false, error: 'Invalid seat format' };
+        }
+        const normalized = `${match[1]}${Number(match[2])}`;
+        if (!unique.includes(normalized)) {
+            unique.push(normalized);
         }
     }
-    return unique;
+    return { ok: true, seats: unique };
 }
 
-function cleanupExpiredLocks() {
-    const now = Date.now();
-    for (const [key, lock] of locks.entries()) {
-        if (lock.expiresAt <= now) {
-            locks.delete(key);
-        }
+function isValidEventSeats(event, seats) {
+    if (!Array.isArray(event.rows) || typeof event.cols !== 'number') {
+        return true;
     }
-}
-
-function findLockConflicts(eventId, seats, userId) {
-    cleanupExpiredLocks();
-    const conflicts = [];
-    for (let i = 0; i < seats.length; i++) {
-        const key = `${eventId}:${seats[i]}`;
-        const existingLock = locks.get(key);
-        if (existingLock && existingLock.userId !== userId) {
-            conflicts.push(seats[i]);
+    return seats.every((seatId) => {
+        const match = /^([A-Za-z]+)(\d+)$/.exec(seatId);
+        if (!match) {
+            return false;
         }
-    }
-    return conflicts;
-}
-
-function releaseUserLocks(eventId, seats, userId) {
-    for (let i = 0; i < seats.length; i++) {
-        const key = `${eventId}:${seats[i]}`;
-        const existingLock = locks.get(key);
-        if (existingLock && existingLock.userId === userId) {
-            locks.delete(key);
-        }
-    }
+        const col = Number(match[2]);
+        return event.rows.includes(match[1]) && col >= 1 && col <= event.cols;
+    });
 }
 
 function calculateTotalPrice(event, seats, ticketType) {
     let total = 0;
-    for (let i = 0; i < seats.length; i++) {
-        const seatId = seats[i];
-        const row = seatId[0];
+    for (const seatId of seats) {
+        const row = seatId.replace(/\d+$/, '');
         let seatPrice = event.basePrice;
 
         if (event.vipRows.includes(row)) {
-            seatPrice = seatPrice + event.vipSurcharge;
+            seatPrice += event.vipSurcharge;
         }
         if (ticketType === 'student') {
-            seatPrice = seatPrice * 0.7;
+            seatPrice *= 0.7;
         }
 
         seatPrice = Math.round(seatPrice * 100) / 100;
-        total = total + seatPrice;
+        total += seatPrice;
     }
     return Math.round(total * 100) / 100;
 }
@@ -158,60 +144,6 @@ app.get('/bookings', authorize, (req, res) => {
     res.status(200).json(userBookings);
 });
 
-app.post('/bookings/lock', authorize, async (req, res) => {
-    const body = req.body || {};
-    const eventId = body.eventId;
-    const seats = body.seats;
-
-    if (!eventId || !Array.isArray(seats) || seats.length === 0) {
-        return res.status(400).json({ error: 'eventId and non-empty seats array are required' });
-    }
-
-    const uniqueSeats = dedupeSeats(seats);
-    const eventResult = await fetchEventFromEventsService(eventId);
-    if (!eventResult.ok) {
-        if (eventResult.status === 404) {
-            return res.status(404).json({ error: 'Event not found' });
-        }
-        return res.status(eventResult.status).json({ error: 'events-service unavailable' });
-    }
-
-    const event = eventResult.data;
-    const occupiedConflicts = uniqueSeats.filter((seat) => event.occupiedSeats.includes(seat));
-    if (occupiedConflicts.length > 0) {
-        return res.status(409).json({
-            error: 'Some seats are already occupied',
-            conflicts: occupiedConflicts,
-        });
-    }
-
-    const lockConflicts = findLockConflicts(eventId, uniqueSeats, req.user.id);
-    if (lockConflicts.length > 0) {
-        return res.status(409).json({
-            error: 'Some seats are temporarily locked by another user',
-            conflicts: lockConflicts,
-        });
-    }
-
-    const expiresAt = Date.now() + LOCK_DURATION_MS;
-    for (let i = 0; i < uniqueSeats.length; i++) {
-        const key = `${eventId}:${uniqueSeats[i]}`;
-        locks.set(key, {
-            eventId: eventId,
-            seatId: uniqueSeats[i],
-            userId: req.user.id,
-            expiresAt: expiresAt,
-        });
-    }
-
-    res.status(200).json({
-        message: 'Seats locked',
-        eventId: eventId,
-        seats: uniqueSeats,
-        expiresAt: expiresAt,
-    });
-});
-
 app.post('/bookings', authorize, async (req, res) => {
     const body = req.body || {};
     const eventId = body.eventId;
@@ -226,14 +158,23 @@ app.post('/bookings', authorize, async (req, res) => {
         return res.status(400).json({ error: 'Invalid ticket type' });
     }
 
-    const uniqueSeats = dedupeSeats(seats);
+    const parsed = parseSeatSyntax(seats);
+    if (!parsed.ok) {
+        return res.status(400).json({ error: parsed.error });
+    }
+    const uniqueSeats = parsed.seats;
 
-    const lockConflicts = findLockConflicts(eventId, uniqueSeats, req.user.id);
-    if (lockConflicts.length > 0) {
-        return res.status(409).json({
-            error: 'Some seats are temporarily locked by another user',
-            conflicts: lockConflicts,
-        });
+    const customerName =
+        typeof body.customerName === 'string' && body.customerName.trim()
+            ? body.customerName.trim()
+            : req.user.name;
+    const customerEmail =
+        typeof body.customerEmail === 'string' && body.customerEmail.trim()
+            ? body.customerEmail.trim().toLowerCase()
+            : req.user.email;
+
+    if (!customerEmail || !customerEmail.includes('@')) {
+        return res.status(400).json({ error: 'Invalid customer email format' });
     }
 
     const eventResult = await fetchEventFromEventsService(eventId);
@@ -245,6 +186,10 @@ app.post('/bookings', authorize, async (req, res) => {
     }
 
     const event = eventResult.data;
+    if (!isValidEventSeats(event, uniqueSeats)) {
+        return res.status(400).json({ error: 'Invalid seat coordinates for this hall' });
+    }
+
     const totalPrice = calculateTotalPrice(event, uniqueSeats, ticketType);
 
     let reserveRes;
@@ -273,14 +218,12 @@ app.post('/bookings', authorize, async (req, res) => {
         return res.status(502).json({ error: 'Failed to reserve seats in events-service' });
     }
 
-    releaseUserLocks(eventId, uniqueSeats, req.user.id);
-
     const booking = {
         id: `booking-${Date.now()}`,
         code: `SS-${String(Date.now()).slice(-6)}`,
         userId: req.user.id,
-        customerName: req.user.name,
-        customerEmail: req.user.email,
+        customerName: customerName,
+        customerEmail: customerEmail,
         eventId: event.id,
         eventTitle: event.title,
         date: event.date,
@@ -296,43 +239,6 @@ app.post('/bookings', authorize, async (req, res) => {
     saveBookings(bookings);
 
     res.status(201).json({ message: 'Booking successful', booking: booking });
-});
-
-app.delete('/bookings/:id', authorize, async (req, res) => {
-    const bookings = loadBookings();
-    const index = bookings.findIndex((b) => b.id === req.params.id);
-
-    if (index === -1) {
-        return res.status(404).json({ error: 'Booking not found' });
-    }
-
-    const booking = bookings[index];
-    if (booking.userId !== req.user.id) {
-        return res.status(403).json({ error: 'Forbidden: cannot cancel another user booking' });
-    }
-
-    let releaseRes;
-    try {
-        releaseRes = await fetch(
-            `${EVENTS_SERVICE_URL}/events/${encodeURIComponent(booking.eventId)}/release-seats`,
-            {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ seats: booking.seats }),
-            }
-        );
-    } catch {
-        return res.status(503).json({ error: 'events-service unavailable' });
-    }
-
-    if (!releaseRes.ok) {
-        return res.status(502).json({ error: 'Failed to release seats in events-service' });
-    }
-
-    bookings.splice(index, 1);
-    saveBookings(bookings);
-
-    res.status(200).json({ message: 'Booking cancelled', id: booking.id });
 });
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;

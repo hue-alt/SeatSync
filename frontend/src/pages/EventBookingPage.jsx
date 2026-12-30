@@ -12,8 +12,7 @@ import {
 } from '../store/slices/bookingSlice';
 
 export default function EventBookingPage() {
-    const params = useParams();
-    const eventId = params.id;
+    const { id: eventId } = useParams();
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const location = useLocation();
@@ -53,13 +52,19 @@ export default function EventBookingPage() {
         dispatch(toggleSeat(seatId));
     }
 
-    async function handleSubmitBooking() {
+    async function handleSubmitBooking(customerDetails = {}) {
         if (!user) {
             navigate('/login', { state: { from: location } });
             return;
         }
 
-        const result = await dispatch(submitBooking(event.id));
+        const result = await dispatch(
+            submitBooking({
+                eventId: event.id,
+                customerName: customerDetails.customerName,
+                customerEmail: customerDetails.customerEmail,
+            })
+        );
 
         if (submitBooking.fulfilled.match(result)) {
             navigate('/bookings');

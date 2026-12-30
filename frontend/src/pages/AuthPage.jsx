@@ -72,16 +72,6 @@ export default function AuthPage() {
         }
     }
 
-    let loginErrorElement = null;
-    if (loginError) {
-        loginErrorElement = <p className="login-error">{loginError}</p>;
-    }
-
-    let registerErrorElement = null;
-    if (registerError) {
-        registerErrorElement = <p className="register-error">{registerError}</p>;
-    }
-
     return (
         <main className="account">
             <h1 className="title">Konto SeatSync</h1>
@@ -113,14 +103,10 @@ export default function AuthPage() {
                             required
                         />
                     </div>
-                    <div className="check">
-                        <input type="checkbox" id="remember" name="remember" />
-                        <label htmlFor="remember">Zapamiętaj mnie</label>
-                    </div>
                     <button className="button" type="submit">
                         Zaloguj się
                     </button>
-                    {loginErrorElement}
+                    {loginError && <p className="login-error">{loginError}</p>}
                 </form>
                 <p>
                     <a className="link" href="#register">
@@ -183,7 +169,7 @@ export default function AuthPage() {
                     <button className="button" type="submit">
                         Załóż konto
                     </button>
-                    {registerErrorElement}
+                    {registerError && <p className="register-error">{registerError}</p>}
                 </form>
             </section>
         </main>

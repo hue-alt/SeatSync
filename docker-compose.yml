@@ -4,6 +4,8 @@ services:
     environment:
       - PORT=3004
       - JWT_SECRET=${JWT_SECRET:-dev-secret}
+    volumes:
+      - auth-data:/app/data
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -16,6 +18,8 @@ services:
     build: ./services/events-service
     environment:
       - PORT=3001
+    volumes:
+      - events-data:/app/data
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -30,6 +34,8 @@ services:
       - PORT=3002
       - EVENTS_SERVICE_URL=http://events-service:3001
       - JWT_SECRET=${JWT_SECRET:-dev-secret}
+    volumes:
+      - booking-data:/app/data
     depends_on:
       events-service:
         condition: service_healthy
@@ -83,3 +89,8 @@ services:
 networks:
   seatsync:
     driver: bridge
+
+volumes:
+  auth-data:
+  events-data:
+  booking-data:

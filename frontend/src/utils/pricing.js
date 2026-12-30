@@ -1,12 +1,12 @@
 export function calculateSeatPrice(event, seatId, ticketType) {
-    const row = seatId[0];
+    const row = String(seatId).replace(/\d+$/, '');
     let price = event.basePrice;
 
     if (event.vipRows.includes(row)) {
-        price = price + event.vipSurcharge;
+        price += event.vipSurcharge;
     }
     if (ticketType === 'student') {
-        price = price * 0.7;
+        price *= 0.7;
     }
 
     return Math.round(price * 100) / 100;
@@ -17,10 +17,8 @@ export function calculateTotalPrice(event, seats, ticketType) {
         return 0;
     }
 
-    let total = 0;
-    for (let i = 0; i < seats.length; i++) {
-        total = total + calculateSeatPrice(event, seats[i], ticketType);
-    }
+    const total = seats.reduce(
+        (sum, seatId) => sum + calculateSeatPrice(event, seatId, ticketType), 0);
 
     return Math.round(total * 100) / 100;
 }

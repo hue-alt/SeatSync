@@ -1,35 +1,35 @@
-export default function Seat(props) {
-    let seatClass = 'seat';
-    if (props.isVip) {
-        seatClass += ' vip';
+export default function Seat({
+    seatId,
+    isOccupied,
+    isSelected,
+    isVip,
+    isAisle,
+    onToggle,
+}) {
+    const classes = ['seat'];
+    if (isVip) {
+        classes.push('vip');
     }
-    if (props.isOccupied) {
-        seatClass += ' occupied';
-    } else if (props.isSelected) {
-        seatClass += ' selected';
+    if (isAisle) {
+        classes.push('aisle');
+    }
+    if (isOccupied) {
+        classes.push('occupied');
+    } else if (isSelected) {
+        classes.push('selected');
     } else {
-        seatClass += ' available';
-    }
-
-    let seatStyle = {};
-    if (props.isSelected && props.isVip) {
-        seatStyle = {
-            backgroundColor: 'var(--vip-border)',
-            borderColor: 'var(--vip-text)',
-            color: '#ffffff',
-        };
+        classes.push('available');
     }
 
     return (
         <button
             type="button"
-            className={seatClass}
-            style={seatStyle}
-            data-seat-id={props.seatId}
-            disabled={props.isOccupied}
-            onClick={() => props.onToggle && props.onToggle(props.seatId)}
+            className={classes.join(' ')}
+            data-seat-id={seatId}
+            disabled={isOccupied}
+            onClick={() => onToggle && onToggle(seatId)}
         >
-            {props.seatId}
+            {seatId}
         </button>
     );
 }

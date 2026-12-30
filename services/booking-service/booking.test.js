@@ -13,6 +13,8 @@ const sampleEvent = {
     venue: 'Sala IMAX #1',
     basePrice: 40,
     vipSurcharge: 20,
+    rows: ['A', 'B', 'C', 'D'],
+    cols: 6,
     vipRows: ['D'],
     occupiedSeats: ['C3'],
 };
@@ -28,9 +30,16 @@ describe('POST /bookings', () => {
         expect(res.status).toBe(401);
     });
 
-    it('zwraca 400 dla pustej tablicy seats', async () => {
-        const res = await request(app).post('/bookings').set('Authorization', `Bearer ${testToken}`).send({ eventId: 'cinema-dune', seats: [], ticketType: 'normal' });
-        expect(res.status).toBe(400);
+    it('zwraca 400 dla pustych lub niepoprawnych miejsc', async () => {
+        const emptyRes = await request(app).post('/bookings').set('Authorization', `Bearer ${testToken}`).send({ eventId: 'cinema-dune', seats: [], ticketType: 'normal' });
+        expect(emptyRes.status).toBe(400);
+
+        const badTypeRes = await request(app).post('/bookings').set('Authorization', `Bearer ${testToken}`).send({ eventId: 'cinema-dune', seats: [123], ticketType: 'normal' });
+        expect(badTypeRes.status).toBe(400);
+
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => sampleEvent })));
+        const outOfRangeRes = await request(app).post('/bookings').set('Authorization', `Bearer ${testToken}`).send({ eventId: 'cinema-dune', seats: ['Z99'], ticketType: 'normal' });
+        expect(outOfRangeRes.status).toBe(400);
     });
 
     it('zwraca 201 Created i wylicza kwotę po stronie serwera', async () => {

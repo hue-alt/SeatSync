@@ -4,7 +4,11 @@ const LOCK_DURATION_MS = 5 * 60 * 1000;
 
 export const submitBooking = createAsyncThunk(
     'booking/submitBooking',
-    async (eventId, thunkAPI) => {
+    async (payload, thunkAPI) => {
+        const eventId = typeof payload === 'string' ? payload : payload.eventId;
+        const customerName = typeof payload === 'object' && payload ? payload.customerName : undefined;
+        const customerEmail = typeof payload === 'object' && payload ? payload.customerEmail : undefined;
+
         const state = thunkAPI.getState();
         const token = state.auth.token;
         const seats = state.booking.selectedSeats;
@@ -25,9 +29,11 @@ export const submitBooking = createAsyncThunk(
                     Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({
-                    eventId: eventId,
-                    seats: seats,
-                    ticketType: ticketType,
+                    eventId,
+                    seats,
+                    ticketType,
+                    customerName,
+                    customerEmail,
                 }),
             });
 

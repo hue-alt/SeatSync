@@ -1,55 +1,14 @@
 import Seat from './Seat';
 
-export default function SeatGrid(props) {
-    const rowElements = [];
-
-    for (let i = 0; i < props.event.rows.length; i++) {
-        const row = props.event.rows[i];
-        const isVipRow = props.event.vipRows.includes(row);
-        const seatElements = [];
-
-        for (let j = 1; j <= props.event.cols; j++) {
-            const seatId = `${row}${j}`;
-            const isOccupied = props.event.occupiedSeats.includes(seatId);
-            const isSelected = props.selectedSeats.includes(seatId);
-            seatElements.push(
-                <Seat
-                    key={seatId}
-                    seatId={seatId}
-                    isOccupied={isOccupied}
-                    isSelected={isSelected}
-                    isVip={isVipRow}
-                    onToggle={props.onToggleSeat}
-                />
-            );
-        }
-
-        let labelText = `Rząd ${row}`;
-        let labelStyle = {};
-        if (isVipRow) {
-            labelText = `Rząd ${row} (VIP)`;
-            labelStyle = { color: 'var(--vip-border)', fontWeight: 700 };
-        }
-
-        rowElements.push(
-            <div
-                key={row}
-                className="row"
-                style={{ gridTemplateColumns: `110px repeat(${props.event.cols}, auto)` }}
-            >
-                <span className="row-label" style={labelStyle}>
-                    {labelText}
-                </span>
-                {seatElements}
-            </div>
-        );
-    }
+export default function SeatGrid({ event, selectedSeats, onToggleSeat }) {
+    const columns = Array.from({ length: event.cols }, (_, index) => index + 1);
+    const aisleAfterCol = Math.floor(event.cols / 2);
 
     return (
         <section className="hall">
             <h1 className="title">Wybierz miejsca</h1>
             <p className="subtitle">
-                Wybierz swoje miejsca na wydarzenie "{props.event.title}"
+                Wybierz swoje miejsca na wydarzenie "{event.title}"
             </p>
             <ul className="legend">
                 <li className="free">Wolne</li>
@@ -62,7 +21,34 @@ export default function SeatGrid(props) {
                 <li className="vip">VIP</li>
             </ul>
             <div className="screen">Ekran / Scena</div>
-            <div className="seats">{rowElements}</div>
+            <div className="seats-scroll">
+                <div className="seats" style={{ '--cols': event.cols }}>
+                    {event.rows.map((row) => {
+                        const isVipRow = event.vipRows.includes(row);
+                        return (
+                            <div key={row} className="row">
+                                <span className={isVipRow ? 'row-label vip' : 'row-label'}>
+                                    {isVipRow ? `Rząd ${row} (VIP)` : `Rząd ${row}`}
+                                </span>
+                                {columns.map((col) => {
+                                    const seatId = `${row}${col}`;
+                                    return (
+                                        <Seat
+                                            key={seatId}
+                                            seatId={seatId}
+                                            isOccupied={event.occupiedSeats.includes(seatId)}
+                                            isSelected={selectedSeats.includes(seatId)}
+                                            isVip={isVipRow}
+                                            isAisle={event.cols >= 4 && col === aisleAfterCol}
+                                            onToggle={onToggleSeat}
+                                        />
+                                    );
+                                })}
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
         </section>
     );
 }

@@ -107,6 +107,13 @@ app.get('/api/health', async (req, res) => {
     });
 });
 
+app.use('/api/events', (req, res, next) => {
+    if (req.method !== 'GET') {
+        return res.status(405).json({ error: 'Method not allowed' });
+    }
+    next();
+});
+
 app.use(createServiceProxy('/api/auth', AUTH_SERVICE_URL));
 app.use(createServiceProxy('/api/events', EVENTS_SERVICE_URL));
 app.use(createServiceProxy('/api/bookings', BOOKING_SERVICE_URL));
