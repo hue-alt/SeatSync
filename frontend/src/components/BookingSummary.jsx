@@ -2,21 +2,8 @@ import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
 import { setTicketType } from '../store/slices/bookingSlice';
+import { calculateSeatPrice, calculateTotalPrice } from '../utils/pricing';
 import ReservationTimer from './ReservationTimer';
-
-function calculateSeatPrice(event, seatId, ticketType) {
-    const row = seatId[0];
-    let price = event.basePrice;
-
-    if (event.vipRows.includes(row)) {
-        price = price + event.vipSurcharge;
-    }
-    if (ticketType === 'student') {
-        price = price * 0.7;
-    }
-
-    return Math.round(price * 100) / 100;
-}
 
 export default function BookingSummary(props) {
     const dispatch = useDispatch();
@@ -40,7 +27,6 @@ export default function BookingSummary(props) {
     const [formError, setFormError] = useState('');
 
     const seatItems = [];
-    let totalPrice = 0;
 
     if (selectedSeats.length === 0) {
         seatItems.push(<li key="empty">Brak wybranych miejsc</li>);
@@ -51,15 +37,15 @@ export default function BookingSummary(props) {
             const col = seatId.slice(1);
             const seatPrice = calculateSeatPrice(props.event, seatId, ticketType);
 
-            totalPrice = totalPrice + seatPrice;
             seatItems.push(
                 <li key={seatId}>
                     Rząd {row}, miejsce {col} — {seatPrice} zł
                 </li>
             );
         }
-        totalPrice = Math.round(totalPrice * 100) / 100;
     }
+
+    const totalPrice = calculateTotalPrice(props.event, selectedSeats, ticketType);
 
     let timerElement = null;
     if (lockExpiresAt) {
