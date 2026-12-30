@@ -1,0 +1,85 @@
+services:
+  auth-service:
+    build: ./services/auth-service
+    environment:
+      - PORT=3004
+      - JWT_SECRET=${JWT_SECRET:-dev-secret}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - seatsync
+
+  events-service:
+    build: ./services/events-service
+    environment:
+      - PORT=3001
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - seatsync
+
+  booking-service:
+    build: ./services/booking-service
+    environment:
+      - PORT=3002
+      - EVENTS_SERVICE_URL=http://events-service:3001
+      - JWT_SECRET=${JWT_SECRET:-dev-secret}
+    depends_on:
+      events-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - seatsync
+
+  api-gateway:
+    build: ./services/api-gateway
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    environment:
+      - PORT=8080
+      - AUTH_SERVICE_URL=http://auth-service:3004
+      - EVENTS_SERVICE_URL=http://events-service:3001
+      - BOOKING_SERVICE_URL=http://booking-service:3002
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      events-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - seatsync
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - seatsync
+
+networks:
+  seatsync:
+    driver: bridge
