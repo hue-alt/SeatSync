@@ -1,0 +1,12 @@
+{
+  "name": "seatsync",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:services": "concurrently -n auth,events,booking,gateway \"npm --prefix services/auth-service start\" \"npm --prefix services/events-service start\" \"npm --prefix services/booking-service start\" \"npm --prefix services/api-gateway start\"",
+    "dev": "concurrently -n auth,events,booking,gateway,web \"npm --prefix services/auth-service start\" \"npm --prefix services/events-service start\" \"npm --prefix services/booking-service start\" \"npm --prefix services/api-gateway start\" \"npm --prefix frontend run dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
